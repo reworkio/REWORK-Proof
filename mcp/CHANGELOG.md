@@ -10,10 +10,14 @@ republishes a version).
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.5.0
+
 - **README:** the hosted-server section said "the same four tools". There are
   five since 1.4.0 added `check_rework_certificate`, so it now says "the same
   tools", with no number to go stale.
-- **Package:** this changelog ships in the package from the next version on.
+- **Package:** this changelog ships in the package from this version on.
 - **Unknown tool:** in the 2026-07-28 protocol revision, a call for a tool this
   server does not have is now answered as a tool result (`isError: true`) that
   names the tools that exist, as the older revisions always did. It was a
