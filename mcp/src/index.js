@@ -326,7 +326,7 @@ async function callTool(name, args) {
     }
   }
 
-  throw new Error(`unknown tool: ${name}`);
+  throw new Error(`unknown tool: ${name}. This server has: ${[...TOOL_NAMES].sort().join(', ')}`);
 }
 
 // ── JSON-RPC plumbing ──────────────────────────────────────────────────────
@@ -377,11 +377,14 @@ async function handleStateless(msg, meta) {
   if (method === 'tools/call') {
     const name = params && params.name;
     const args = params && params.arguments;
-    // No such tool, or arguments that are not an object: the request is
-    // malformed, a protocol error. What is wrong inside the arguments is the
-    // tool's to report, as a result the model can read.
-    if (typeof name !== 'string' || !TOOL_NAMES.has(name)) return failure(id, -32602, `Unknown tool: ${name}`);
-    if (args !== undefined && args !== null && (typeof args !== 'object' || Array.isArray(args))) {
+    // A tool this server does not have is answered as a result the model can
+    // read, naming the tools that exist (callTool throws it), as the
+    // handshake era always has. It used to be a protocol error here, which
+    // gives the model nothing to act on. Arguments that are not an object
+    // stay a protocol error: there is no tool to hand them to. What is wrong
+    // inside the arguments is the tool's to report.
+    const known = typeof name === 'string' && TOOL_NAMES.has(name);
+    if (known && args !== undefined && args !== null && (typeof args !== 'object' || Array.isArray(args))) {
       return failure(id, -32602, 'Invalid params: arguments must be an object');
     }
     try {
