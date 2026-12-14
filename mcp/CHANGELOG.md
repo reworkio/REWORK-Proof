@@ -12,6 +12,16 @@ republishes a version).
 
 Nothing yet.
 
+## 1.6.0
+
+- **Build receipt:** the server now knows the `REWORKBuildReceipt` credential
+  type, which records what the REWORK Proof App read about one merged pull
+  request. `explain_rework_assurance` lists it, and
+  `verify_rework_credential` describes it and says it carries no assurance
+  level. `lookup_rework_attestation` no longer answers "not issued" for one:
+  a Build receipt is signed afresh on every download, so no record of it is
+  kept, and the answer now says so.
+
 ## 1.5.0
 
 - **README:** the hosted-server section said "the same four tools". There are
