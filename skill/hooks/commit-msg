@@ -1,0 +1,52 @@
+#!/bin/sh
+# REWORK Proof commit-msg hook.
+#
+# Adds an `Assisted-by: AGENT:MODEL` trailer to a commit message when the
+# REWORK_PROOF_AGENT variable is set and the message does not carry that
+# trailer yet. With the variable unset it does nothing, so a person's own
+# commits are never labelled as an agent's.
+#
+# It never blocks a commit: every path exits 0.
+
+msg_file="$1"
+agent="${REWORK_PROOF_AGENT:-}"
+
+[ -n "$agent" ] || exit 0
+[ -n "$msg_file" ] && [ -f "$msg_file" ] || exit 0
+
+warn() {
+  echo "rework-proof: $1 No trailer was added." >&2
+}
+
+# AGENT:MODEL, no spaces, no angle bracket, and not a link.
+name="${agent%%:*}"
+model="${agent#*:}"
+if [ "$name" = "$agent" ] || [ -z "$name" ] || [ -z "$model" ]; then
+  warn "REWORK_PROOF_AGENT must look like my-agent:my-model-v1."
+  exit 0
+fi
+case "$agent" in
+  *[[:space:]]*|*\<*)
+    warn "REWORK_PROOF_AGENT must not contain spaces or an angle bracket."
+    exit 0
+    ;;
+esac
+case "$model" in
+  //*)
+    warn "REWORK_PROOF_AGENT must name an agent and a model, not a link."
+    exit 0
+    ;;
+esac
+
+# The developer's explicit statement wins. Contradicting it silently would
+# leave a message that says both.
+if grep -qiE '^[[:space:]]*AI-Assisted:[[:space:]]*(none|no)[[:space:]]*$' "$msg_file"; then
+  warn "This message says AI-Assisted: none while REWORK_PROOF_AGENT is set."
+  exit 0
+fi
+
+git interpret-trailers --in-place --if-exists addIfDifferent \
+  --trailer "Assisted-by: $agent" "$msg_file" 2>/dev/null \
+  || warn "git could not edit the commit message."
+
+exit 0

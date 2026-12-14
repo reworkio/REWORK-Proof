@@ -308,6 +308,8 @@ same result as a check run.
   Hub side: the control ceremony, and the reproducible evaluation REWORK runs
   itself rather than taking a download count's word for it
 - [mcp/](mcp/) — the same checks over MCP, for AI agents
+- [skill/](skill/): a skill that tells an AI coding agent to declare itself
+  in the commits it writes, and to verify a credential before repeating it
 
 ## Licence
 
