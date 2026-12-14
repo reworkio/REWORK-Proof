@@ -368,6 +368,7 @@
   ],
   "credential_types": {
     "REWORKWorkflowAttestation": "A CI run whose repository identity GitHub attested via OIDC.",
+    "REWORKBuildReceipt": "What the REWORK Proof App read about one merged pull request: declared AI tools, approvals and lines changed.",
     "REWORKHfJoinedPublication": "A Hugging Face publication joined to the CI run that preceded it, confirmed by REWORK's own read of the Hub.",
     "REWORKHfRepoControl": "A challenge REWORK issued to prove write control of a Hugging Face repository. It shows control only while REWORK holds the claim as verified.",
     "REWORKProofOfWorkCredential": "A submitted piece of work that passed REWORK verification.",
@@ -405,6 +406,7 @@
   "site": "https://reworkio.com",
   "registry": {
     "signed_afresh": [
+      "REWORKBuildReceipt",
       "REWORKProofOfWorkCredential",
       "REWORKVideoProvenanceReceipt",
       "REWORKReputationPassport",
