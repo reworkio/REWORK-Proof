@@ -280,7 +280,7 @@
     {
       "name": "check_rework_certificate",
       "title": "Check a REWORK certificate by ID or link",
-      "description": "Check a REWORK certificate from its ID or its link, which is what people usually share: whether REWORK holds it, whether it is active or revoked, and what its public page shows (holder, title, issue date, verified proofs and skills, and a verified result when there is one). Use this when you are given a certificate ID (such as RW-CERT-...) or a link to /verify/... or /certificates/share/....",
+      "description": "Check a REWORK certificate from its ID or its link, which is what people usually share: whether REWORK holds it, whether it is active or revoked, and what its public page shows (holder, title, issue date, verified proofs and skills, a verified result when there is one, and the work behind it: each verified proof's title, description, type, links and skills). Answer questions about the work from this result; the public page loads in a browser and cannot be fetched as text. Use this when you are given a certificate ID (such as RW-CERT-...) or a link to /verify/... or /certificates/share/....",
       "annotations": {
         "title": "Check a REWORK certificate by ID or link",
         "readOnlyHint": true,
@@ -347,7 +347,7 @@
           },
           "certificate": {
             "type": "object",
-            "description": "What the public page shows, for an active certificate only: holder, title, issued_at, verified_proofs, verified_skills, and verified_result when there is one."
+            "description": "What the public page shows, for an active certificate only: holder, title, issued_at, verified_proofs, verified_skills, verified_result when there is one, and work: one entry per proof the page shows, with its title, description (description_cut is true when it was shortened), type, status (verified, or stale when the evidence has changed since it was verified), verified_at, links and skills. The descriptions are the holder's own words. work_complete is false when the list may be shorter than the page."
           },
           "assurance_note": {
             "type": "string",
