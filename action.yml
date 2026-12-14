@@ -52,6 +52,19 @@ inputs:
     required: false
     default: 'false'
 
+  require-ai-disclosure-per-commit:
+    description: >-
+      Fail the check when any commit does not state whether AI assistance was
+      used. Stricter than `require-ai-disclosure`, which one statement on the
+      pull request satisfies: here every commit needs a `Co-Authored-By:` or
+      `Assisted-by:` trailer naming the assistant, or the line
+      `AI-Assisted: none`. Merge commits and commits by accounts ending in
+      `[bot]` are not asked. Off by default. A
+      `require_ai_disclosure_per_commit` key in `.github/rework-proof.yml`
+      takes precedence, as above.
+    required: false
+    default: 'false'
+
   fail-on-unsigned:
     description: >-
       The older spelling of `require-signed`; either switches the same
@@ -155,6 +168,7 @@ runs:
         RP_FAIL_ON_UNSIGNED: ${{ inputs.fail-on-unsigned }}
         RP_REQUIRE_SIGNED: ${{ inputs.require-signed }}
         RP_REQUIRE_AI_DISCLOSURE: ${{ inputs.require-ai-disclosure }}
+        RP_REQUIRE_AI_DISCLOSURE_PER_COMMIT: ${{ inputs.require-ai-disclosure-per-commit }}
         RP_REPOSITORY: ${{ github.repository }}
         RP_EVENT_PATH: ${{ github.event_path }}
         RP_API_SERVER: ${{ github.api_url }}

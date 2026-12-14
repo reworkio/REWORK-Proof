@@ -168,13 +168,14 @@ The credential says so in its own disclaimer.
 | `api-url` | `https://api.reworkdigital.io/api/v1` | Override only for self-hosted REWORK. |
 | `require-signed` | `false` | Fail when any commit is unsigned. We recommend leaving this off. See [Make it blocking](#make-it-blocking). |
 | `require-ai-disclosure` | `false` | Fail when no commit states whether AI assistance was used. See [Make it blocking](#make-it-blocking). |
+| `require-ai-disclosure-per-commit` | `false` | Fail when any commit does not state whether AI assistance was used. See [Make it blocking](#make-it-blocking). |
 | `fail-on-unsigned` | `false` | The older spelling of `require-signed`; still works. |
 
 ## Make it blocking
 
 By default nothing here fails a build, and for most repositories that is the
 right setting. A repository that wants the report to **block** opts in with
-two keys, and it states them once for both the Action and the App:
+the keys below, and it states them once for both the Action and the App:
 
 ```yaml
 # .github/rework-proof.yml
@@ -189,12 +190,18 @@ require_ai_disclosure: true
   naming the assistant satisfies it, and so does the line `AI-Assisted: none`
   in a commit message, so a pull request written without AI has a way to say
   so rather than a way to fail.
+- `require_ai_disclosure_per_commit: true` asks more: it fails the check when
+  any commit does not state whether AI assistance was used, so one statement
+  no longer covers the silent commits beside it. The same two lines satisfy
+  it, on every commit. Merge commits and commits by automation accounts are
+  not asked, because their author cannot add a line: accounts ending in
+  `[bot]`, and in the App also the ones `automation_authors` lists.
 
 Only the literal `true` switches a policy on; a quoted `"true"` does not. The
 App reads the file from the default branch, so a pull request cannot switch a
 policy on or off for itself. The Action reads the same file from the
 checkout when the workflow has one; a workflow without a checkout step can
-pass the same two switches as inputs instead:
+pass the same switches as inputs instead:
 
 ```yaml
 jobs:
@@ -207,7 +214,7 @@ jobs:
           require-ai-disclosure: true
 ```
 
-When the file is present and sets either key, it is the whole statement and
+When the file is present and sets any of these keys, it is the whole statement and
 the inputs are not consulted. The finding is reported the same way whether or
 not it blocks; what the policy changes is only the conclusion, and the failure
 message names the file or input that asked for it.

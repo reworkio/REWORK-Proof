@@ -173,9 +173,10 @@ default branch had, so a PR can't write its own exemptions. No file means no
 change to how the check behaves.
 
 The same file can also make the check **block**, for this repository only:
-`require_signed: true` and `require_ai_disclosure: true`. The README's
-"Make it blocking" section says exactly what each one fails and how a pull
-request written without AI satisfies the second.
+`require_signed: true`, `require_ai_disclosure: true` and
+`require_ai_disclosure_per_commit: true`. The README's "Make it blocking"
+section says exactly what each one fails and how a pull request written
+without AI satisfies the second and the third.
 
 ---
 

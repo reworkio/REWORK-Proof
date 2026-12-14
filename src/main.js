@@ -92,7 +92,7 @@ function fail(msg) {
  * `require-signed` / `require-ai-disclosure` decide. Only the literal words
  * `true` and `false` count, so a quoted "true" switches nothing on.
  */
-const POLICY_LINE = /^(require_signed|require_ai_disclosure)\s*:\s*(true|false)\s*(?:#.*)?$/;
+const POLICY_LINE = /^(require_signed|require_ai_disclosure_per_commit|require_ai_disclosure)\s*:\s*(true|false)\s*(?:#.*)?$/;
 
 // What satisfies require_ai_disclosure when no AI was involved. The positive
 // form is the co-author trailer above; this is the explicit "none".
@@ -115,6 +115,7 @@ function resolvePolicy(configText, env) {
     return {
       requireSigned: fromFile.require_signed === true,
       requireAiDisclosure: fromFile.require_ai_disclosure === true,
+      requireAiDisclosurePerCommit: fromFile.require_ai_disclosure_per_commit === true,
       source: 'config',
     };
   }
@@ -123,6 +124,7 @@ function resolvePolicy(configText, env) {
     // `fail-on-unsigned` is the older spelling of `require-signed`; both work.
     requireSigned: on(env.RP_REQUIRE_SIGNED) || on(env.RP_FAIL_ON_UNSIGNED),
     requireAiDisclosure: on(env.RP_REQUIRE_AI_DISCLOSURE),
+    requireAiDisclosurePerCommit: on(env.RP_REQUIRE_AI_DISCLOSURE_PER_COMMIT),
     source: 'inputs',
   };
 }
@@ -138,6 +140,15 @@ function policyFailures(policy, counts) {
   }
   if (policy.requireAiDisclosure && !counts.aiDisclosed && !counts.aiStated) {
     out.push('require_ai_disclosure: no commit on this pull request states whether AI assistance was used. A Co-Authored-By trailer naming the assistant, or the line "AI-Assisted: none", satisfies it.');
+  }
+  // The per-commit key asks more: every commit says, so one statement does
+  // not cover the silent commits beside it. `unstated` is the short ids of
+  // the silent commits whose author could have said; `asked` is how many
+  // commits were asked at all (merge commits and machine accounts are not).
+  const unstated = Array.isArray(counts.unstated) ? counts.unstated : [];
+  if (policy.requireAiDisclosurePerCommit && unstated.length) {
+    const asked = Number(counts.asked || 0);
+    out.push(`require_ai_disclosure_per_commit: ${unstated.length} of ${asked} commit${asked === 1 ? '' : 's'} do${unstated.length === 1 ? 'es' : ''} not state whether AI assistance was used: ${unstated.slice(0, 10).join(', ')}${unstated.length > 10 ? ' and more' : ''}. Each commit needs a Co-Authored-By or Assisted-by trailer naming the assistant, or the line "AI-Assisted: none". Merge commits and commits by automation accounts are not asked.`);
   }
   return out;
 }
@@ -365,6 +376,13 @@ async function main() {
   const foreign = [];
   const automation = [];
   const aiDisclosed = [];
+  // What each commit message SAID about AI, three ways: named an assistant
+  // (aiDisclosed), stated none was used, or said nothing. `unstated` is the
+  // silent commits the per-commit policy counts: a merge commit and a
+  // machine account cannot add a line, so they are not asked.
+  let statedNone = 0;
+  let asked = 0;
+  const unstated = [];
   for (const c of commits) {
     const v = (c.commit && c.commit.verification) || {};
     if (v.verified) signed += 1;
@@ -382,8 +400,15 @@ async function main() {
         foreign.push(`${c.sha.slice(0, 7)} (${login})`);
       }
     }
-    if (detectAiTrailer(c.commit && c.commit.message)) {
+    const message = (c.commit && c.commit.message) || '';
+    const notAsked = (c.parents || []).length > 1 || Boolean(login && login.endsWith('[bot]'));
+    if (!notAsked) asked += 1;
+    if (detectAiTrailer(message)) {
       aiDisclosed.push(c.sha.slice(0, 7));
+    } else if (NO_AI_STATEMENT.test(message)) {
+      statedNone += 1;
+    } else if (!notAsked) {
+      unstated.push(c.sha.slice(0, 7));
     }
   }
 
@@ -418,6 +443,12 @@ async function main() {
     // looks the same whether or not a tool wrote the code, so this line can
     // report absence of a declaration and nothing more.
     lines.push('', '**No AI assistance declared.** None of these commit messages names a coding assistant. That means none was declared, not that none was used: this reads commit messages, it cannot see how the code was written.');
+  }
+  // The three numbers, on every pull request. "Declared in 1 commit" alone
+  // leaves a reader to assume the other commits said no; most of the time
+  // they said nothing at all, and that is a different fact.
+  if (total) {
+    lines.push('', `**What the commit messages said about AI:** ${aiDisclosed.length} named an assistant, ${statedNone} stated none was used, ${total - aiDisclosed.length - statedNone} said nothing.`);
   }
   if (truncated) {
     lines.push('', `**Only the first ${PER_PAGE * MAX_PAGES} commits were read.** This pull request is larger than that, so the result is inconclusive rather than clean.`);
@@ -492,7 +523,7 @@ async function main() {
   // pull request (any commit may carry it), and it is read only by the
   // policy, never reported as a finding.
   const aiStated = commits.some((c) => NO_AI_STATEMENT.test((c.commit && c.commit.message) || ''));
-  const failures = policyFailures(policy, { total, signed, aiDisclosed: aiDisclosed.length, aiStated });
+  const failures = policyFailures(policy, { total, signed, aiDisclosed: aiDisclosed.length, aiStated, unstated, asked });
   if (failures.length) {
     const where = policy.source === 'config' ? '.github/rework-proof.yml' : 'the workflow inputs';
     fail(`This repository asked for this check to block (${where}). Not met: ${failures.join(' ')}`);
