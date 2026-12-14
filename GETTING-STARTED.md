@@ -118,9 +118,10 @@ more later; you never have to grant it your whole account.
 
 ### 3. Read what it asks for
 
-The install screen lists the permissions. It asks to *read* pull requests and
-their commits, and to write **checks** — that last one is how the result
-appears on the pull request. It does not ask for write access to your code.
+The install screen lists the permissions. It asks to *read* pull requests,
+their commits and their reviews, and to write **checks** — that last one is
+how the result appears on the pull request. It does not ask for write access
+to your code.
 
 That holds afterwards too. If you link the installation to a REWORK account,
 the setup page it sends you to lists the repositories the installation covers
