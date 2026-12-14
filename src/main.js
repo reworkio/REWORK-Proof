@@ -327,6 +327,133 @@ async function hfJoin(lines) {
   }
 }
 
+/* ── The signed attestation ────────────────────────────────────────────────
+ *
+ * One request for every event the action attests: a pull request, a push or
+ * a release. It sends the counts in `findings`, never code, and REWORK takes
+ * the repository, commit and account from the OIDC token alone.
+ *
+ * On a push or release run REWORK may also add a verified proof of the
+ * commit to the record of the member who wrote it (`body.proof`). That needs
+ * the run's account to be a connected REWORK member, a public repository,
+ * and GitHub attributing the commit's author to that account. The outcome is
+ * reported either way; it never fails the build.
+ */
+async function requestAttestation(findings, lines) {
+  try {
+    const audience = 'https://reworkdigital.io';
+    const oidc = await idToken(audience);
+    const res = await fetch(`${process.env.RP_API_URL}/github-app/attest`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${oidc}`,
+        'Content-Type': 'application/json',
+      },
+      // Spelled out field by field: check_github_app_attestation.py reads
+      // these names and holds them to the server's AttestRunRequest.
+      body: JSON.stringify({
+        commits_total: findings.commits_total,
+        commits_signed: findings.commits_signed,
+        commits_foreign: findings.commits_foreign,
+        ai_disclosed: findings.ai_disclosed,
+        truncated: findings.truncated,
+      }),
+    });
+    if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
+    const body = await res.json();
+    out('credential', body.credential || '');
+
+    const ts = body.timestamp || {};
+    out('timestamp-status', ts.status || 'unavailable');
+    out('credential-sha256', ts.digest_sha256 || '');
+    if (ts.ots_base64) out('ots-receipt', ts.ots_base64);
+
+    lines.push('', '---', '', `Signed attestation issued. Verify it offline against [REWORK's public key](${body.verify_url}) — no call back to REWORK required.`);
+
+    if (ts.status === 'submitted') {
+      // "submitted", not "confirmed": the calendar has promised to include
+      // this digest in its next Bitcoin batch, which lands roughly hourly.
+      // Saying "anchored in Bitcoin" now would be a claim the receipt does
+      // not yet support.
+      lines.push('', `Timestamp submitted to OpenTimestamps via \`${ts.calendar}\`. `
+        + `The receipt covers \`sha256:${(ts.digest_sha256 || '').slice(0, 16)}…\` and becomes `
+        + `independently verifiable once the calendar's next Bitcoin batch confirms — `
+        + `upgrade it any time with \`ots upgrade\`.`);
+    } else {
+      lines.push('', '_No timestamp: the OpenTimestamps calendars were unreachable. '
+        + 'The credential is unaffected — it is signed and verifiable either way._');
+    }
+
+    // Only push and release runs can add a proof; on a pull request the
+    // server says so and nothing is printed.
+    const proof = body.proof;
+    if (proof && proof.reason !== 'not_push_or_release') {
+      out('proof-recorded', proof.recorded ? 'true' : 'false');
+      out('proof-outcome', proof.reason || '');
+      lines.push('', `**Proof of work:** ${proof.message || proof.reason}`);
+    }
+  } catch (err) {
+    // An attestation failure must not fail somebody's build. The local
+    // result above is complete and correct on its own.
+    lines.push('', `_Attestation skipped: ${err.message}_`);
+    process.stdout.write(`::warning::REWORK attestation skipped: ${err.message}\n`);
+  }
+}
+
+/* ── A push or a release: the one commit the run built ───────────────────
+ *
+ * Outside a pull request there is no list of commits to judge, only the
+ * commit the run checked out (github.sha). The report and the attestation
+ * describe that commit alone: one commit, its signature, whether GitHub
+ * attributes it to the account that started the run, and whether its
+ * message declares AI help.
+ */
+async function attestHeadCommit(lines, { apiServer, repo, token }) {
+  const sha = (process.env.RP_SHA || '').trim();
+  const actor = (process.env.RP_ACTOR || '').trim();
+  let c;
+  try {
+    c = await gh(`${apiServer}/repos/${repo}/commits/${sha}`, token);
+  } catch (err) {
+    lines.push(`_Could not read commit \`${sha.slice(0, 7)}\`, so nothing was attested: ${err.message}_`);
+    process.stdout.write(`::warning::REWORK attestation skipped: ${err.message}\n`);
+    return;
+  }
+  const v = (c.commit && c.commit.verification) || {};
+  const signed = v.verified ? 1 : 0;
+  const login = (c.author && c.author.login) || '';
+  const isBot = login.endsWith('[bot]');
+  const foreign = Boolean(login && actor && !isBot && login.toLowerCase() !== actor.toLowerCase());
+  const ai = detectAiTrailer((c.commit && c.commit.message) || '') ? 1 : 0;
+
+  out('commits-total', 1);
+  out('commits-signed', signed);
+  out('commits-foreign', foreign ? 1 : 0);
+  out('commits-automation', isBot ? 1 : 0);
+  out('ai-disclosed', ai);
+
+  lines.push(`Commit \`${sha.slice(0, 7)}\`${signed ? ' carries a signature GitHub could verify' : ' is not signed'}.`);
+  if (!login) {
+    lines.push('', 'GitHub could not attribute its author to an account.');
+  } else if (foreign) {
+    lines.push('', `**Authored by @${login}**, not by @${actor}, who started this run.`);
+  } else {
+    lines.push('', `Authored by **@${login}**.`);
+  }
+  lines.push('', ai ? '**AI assistance declared** in the commit message.'
+    : '**No AI assistance declared** in the commit message. That means none was declared, not that none was used.');
+
+  await requestAttestation({
+    commits_total: 1,
+    commits_signed: signed,
+    commits_foreign: foreign ? 1 : 0,
+    ai_disclosed: ai,
+    truncated: false,
+  }, lines);
+}
+
+const ATTESTED_OUTSIDE_PR = new Set(['push', 'release']);
+
 async function main() {
   const token = process.env.RP_GITHUB_TOKEN;
   const repo = process.env.RP_REPOSITORY;
@@ -342,6 +469,16 @@ async function main() {
   }
 
   const pr = event.pull_request;
+  const eventName = (process.env.RP_EVENT_NAME || '').trim();
+  if ((!pr || !pr.number) && attest && ATTESTED_OUTSIDE_PR.has(eventName)) {
+    // A push or a release with attest on: attest the commit the run built,
+    // and let REWORK add it to the author's record when it can.
+    const lines = ['## REWORK Proof', ''];
+    await attestHeadCommit(lines, { apiServer, repo, token });
+    await hfJoin(lines);
+    summary(lines.join('\n'));
+    return;
+  }
   if (!pr || !pr.number) {
     out('commits-total', 0);
     if ((process.env.RP_HF_REPO || '').trim()) {
@@ -458,53 +595,13 @@ async function main() {
   }
 
   if (attest) {
-    try {
-      const audience = 'https://reworkdigital.io';
-      const oidc = await idToken(audience);
-      const res = await fetch(`${process.env.RP_API_URL}/github-app/attest`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${oidc}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          commits_total: total,
-          commits_signed: signed,
-          commits_foreign: foreign.length,
-          ai_disclosed: aiDisclosed.length,
-          truncated,
-        }),
-      });
-      if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
-      const body = await res.json();
-      out('credential', body.credential || '');
-
-      const ts = body.timestamp || {};
-      out('timestamp-status', ts.status || 'unavailable');
-      out('credential-sha256', ts.digest_sha256 || '');
-      if (ts.ots_base64) out('ots-receipt', ts.ots_base64);
-
-      lines.push('', '---', '', `Signed attestation issued. Verify it offline against [REWORK's public key](${body.verify_url}) — no call back to REWORK required.`);
-
-      if (ts.status === 'submitted') {
-        // "submitted", not "confirmed": the calendar has promised to include
-        // this digest in its next Bitcoin batch, which lands roughly hourly.
-        // Saying "anchored in Bitcoin" now would be a claim the receipt does
-        // not yet support.
-        lines.push('', `Timestamp submitted to OpenTimestamps via \`${ts.calendar}\`. `
-          + `The receipt covers \`sha256:${(ts.digest_sha256 || '').slice(0, 16)}…\` and becomes `
-          + `independently verifiable once the calendar's next Bitcoin batch confirms — `
-          + `upgrade it any time with \`ots upgrade\`.`);
-      } else {
-        lines.push('', '_No timestamp: the OpenTimestamps calendars were unreachable. '
-          + 'The credential is unaffected — it is signed and verifiable either way._');
-      }
-    } catch (err) {
-      // An attestation failure must not fail somebody's build. The local
-      // result above is complete and correct on its own.
-      lines.push('', `_Attestation skipped: ${err.message}_`);
-      process.stdout.write(`::warning::REWORK attestation skipped: ${err.message}\n`);
-    }
+    await requestAttestation({
+      commits_total: total,
+      commits_signed: signed,
+      commits_foreign: foreign.length,
+      ai_disclosed: aiDisclosed.length,
+      truncated,
+    }, lines);
   }
 
   await hfJoin(lines);

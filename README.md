@@ -1,7 +1,9 @@
 # REWORK Proof Check
 
 Reports who actually wrote the commits in a pull request — signature state,
-author attribution, and declared AI assistance — as a job summary.
+author attribution, and declared AI assistance — as a job summary. On a push
+or release it reports the commit the run built, and can add it to its
+author's REWORK record ([below](#proof-on-every-push-and-release)).
 
 By default it sends **nothing anywhere**. It reads the pull request's commits
 with the token your workflow already has and writes a summary. No account, no
@@ -159,6 +161,45 @@ Does not prove: It does not prove that the workflow produced, trained, or evalua
 
 The credential says so in its own disclaimer.
 
+### Proof on every push and release
+
+Run the same step on `push` and `release` and each run attests the one commit
+it built. If you are a REWORK member, that commit is also added to your REWORK
+record as a verified proof, with nothing to paste and no key to store:
+
+```yaml
+name: Proof
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: reworkio/REWORK-Proof@v1
+        with:
+          attest: true
+```
+
+A proof is added only when all of these hold, and the job summary says which
+one did not:
+
+- the run is a `push` or a `release` (a pull request run builds GitHub's
+  temporary merge commit, which nobody wrote);
+- the repository is public (a proof shows its repository name);
+- the GitHub account that started the run is connected to a REWORK account;
+- GitHub attributes the commit's **author** to that same account. Pushing,
+  merging or releasing someone else's commit adds nothing for you.
+
+The same commit is recorded once, whichever run sees it first. Nothing here
+ever fails your build.
+
 ## Inputs
 
 | Input | Default | Description |
@@ -258,6 +299,8 @@ and
 | `commits-automation` | Commits authored by a bot account (`[bot]` suffix). |
 | `ai-disclosed` | Commits whose message declares AI assistance. Zero means none declared, not none used. |
 | `credential` | The signed VC-JWT, when `attest` is enabled. |
+| `proof-recorded` | On a push or release run with `attest`: `true` when the commit was added to its author's REWORK record. |
+| `proof-outcome` | Why, on a push or release run: `recorded`, `already_recorded`, `private_repository`, `no_member`, `github_not_connected`, `not_author`, `commit_unreadable`, `incomplete_token` or `error`. |
 
 ## Limits
 
