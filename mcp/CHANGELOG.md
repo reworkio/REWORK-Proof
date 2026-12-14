@@ -12,6 +12,13 @@ republishes a version).
 
 Nothing yet.
 
+## 1.6.1
+
+- **Certificate work:** `check_rework_certificate` now says in its description
+  that the result carries the work behind the certificate: each verified
+  proof's title, description, type, links and skills. An assistant can answer
+  questions about the work from the result, without opening the public page.
+
 ## 1.6.0
 
 - **Build receipt:** the server now knows the `REWORKBuildReceipt` credential
