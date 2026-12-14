@@ -33,7 +33,8 @@ does nothing.
 - It does not prove which tool wrote the code. It makes the commit message
   say so, and a commit message is a statement by its author.
 - It does not make a pull request fail. That only happens when the
-  repository's owner switches on `require_ai_disclosure`.
+  repository's owner switches on `require_ai_disclosure` or
+  `require_ai_disclosure_per_commit`.
 - It does not send anything anywhere. The hook edits a local commit message
   and nothing else.
 

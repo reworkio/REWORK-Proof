@@ -102,6 +102,22 @@ App, set the same rule on the step instead:
 With the rule on, a pull request fails when none of its commits carries a
 declaration or the line `AI-Assisted: none`.
 
+If they ask for every commit to state it, not only the pull request as a
+whole, add this key as well:
+
+```yaml
+require_ai_disclosure_per_commit: true
+```
+
+On the workflow step the same rule is
+`require-ai-disclosure-per-commit: true`.
+
+With this rule on, a pull request fails when any commit carries neither a
+declaration nor the line `AI-Assisted: none`. Merge commits and commits by
+bot accounts are not asked. Your own commits already meet it, because you
+declare yourself in every one. The developer's own commits need the line
+`AI-Assisted: none`, and only they may add it.
+
 ## 5. Verify, do not assume
 
 When someone hands you a REWORK credential, a certificate id or a
