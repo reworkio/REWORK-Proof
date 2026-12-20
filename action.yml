@@ -137,7 +137,8 @@ outputs:
   proof-recorded:
     description: >-
       On a push or release run with attest enabled: "true" when REWORK added
-      a verified proof of this commit to its author's record, else "false".
+      a proof of this commit to its author's record, for a reviewer to
+      confirm, else "false".
       Empty on pull requests.
     value: ${{ steps.verify.outputs.proof-recorded }}
   proof-outcome:

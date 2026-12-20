@@ -333,8 +333,8 @@ async function hfJoin(lines) {
  * a release. It sends the counts in `findings`, never code, and REWORK takes
  * the repository, commit and account from the OIDC token alone.
  *
- * On a push or release run REWORK may also add a verified proof of the
- * commit to the record of the member who wrote it (`body.proof`). That needs
+ * On a push or release run REWORK may also add a proof of the commit, for a
+ * reviewer to confirm, to the record of the member who wrote it (`body.proof`). That needs
  * the run's account to be a connected REWORK member, a public repository,
  * and GitHub attributing the commit's author to that account. The outcome is
  * reported either way; it never fails the build.

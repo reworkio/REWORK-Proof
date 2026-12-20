@@ -165,7 +165,8 @@ The credential says so in its own disclaimer.
 
 Run the same step on `push` and `release` and each run attests the one commit
 it built. If you are a REWORK member, that commit is also added to your REWORK
-record as a verified proof, with nothing to paste and no key to store:
+record, with nothing to paste and no key to store. A REWORK reviewer confirms
+it before it shows as verified:
 
 ```yaml
 name: Proof
